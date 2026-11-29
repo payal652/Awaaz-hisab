@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Awaaz-hisab — Voice Work & Wage Ledger</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --card: #ffffff;
+      --ink: #1b1d21;
+      --muted: #5c6270;
+      --accent: #185a4a;
+      --accent-soft: #e6f2ee;
+      --warn-bg: #fff5e5;
+      --warn-border: #e09b2d;
+      --border: #dfe3ea;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); padding: 20px; }
+    .wrap { max-width: 780px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+    h1 { margin: 0; font-size: 1.6rem; color: var(--accent); }
+    .sub { color: var(--muted); font-size: 0.92rem; margin: 4px 0 18px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+    .voice-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    button {
+      border: 0; border-radius: 10px; padding: 11px 16px; font-size: 0.95rem;
+      font-weight: 600; cursor: pointer; transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.92; }
+    .btn-mic { background: var(--accent); color: #fff; }
+    .btn-mic.listening { background: #b42318; }
+    .btn-primary { background: #1f2937; color: #fff; }
+    .btn-soft { background: var(--accent-soft); color: var(--accent); font-size: 0.85rem; padding: 8px 12px; }
+    .btn-warn { background: var(--warn-border); color: #fff; font-size: 0.88rem; padding: 8px 12px; }
+    input[type="text"] {
+      flex: 1; min-width: 240px; padding: 11px 13px; border: 1px solid var(--border);
+      border-radius: 10px; font-size: 0.95rem;
+    }
+    .samples { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .status { margin-top: 10px; font-size: 0.88rem; color: var(--muted); }
+    .reply-box {
+      background: var(--accent-soft); border-left: 4px solid var(--accent);
+      padding: 12px 14px; border-radius: 8px; margin-top: 12px; font-weight: 500;
+    }
+    .confirm-box {
+      background: var(--warn-bg); border: 1px solid var(--warn-border);
+      padding: 12px 14px; border-radius: 10px; margin-top: 12px;
+    }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .stat { background: var(--bg); border-radius: 10px; padding: 12px; }
+    .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; }
+    .stat-val { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+    .top-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <h1>Awaaz-hisab</h1>
+      <span>Voice-First Work & Wage Ledger</span>
+    </div>
+    <p class="sub">Speak or type updates in natural / mixed speech (Hinglish, Kannada-English, etc.) to log attendance, advances, and balances.</p>
+
+    <div class="card">
+      <div class="voice-row">
+        <button id="micBtn" class="btn-mic" type="button">Speak Update</button>
+        <input id="utteranceInput" type="text" placeholder='e.g., "Aaj Whitefield site pe 14 masons aur 6 helpers aaye, aur Ramesh ko 12,000 advance diya"' />
+        <button id="processBtn" class="btn-primary" type="button">Log / Ask</button>
+      </div>
+      <div class="samples">
+        <button class="btn-soft sample-btn" type="button" data-text="Aaj Whitefield site pe 14 masons aur 6 helpers aaye, aur Ramesh ko 12,000 advance diya">Sample: Log Workers + Advance</button>
+        <button class="btn-soft sample-btn" type="button" data-text="Ramesh ka total advance aur balance kya hai?">Sample: Ask Ramesh Balance</button>
+        <button class="btn-soft sample-btn" type="button" data-text="Suresh ko 50,000 advance diya">Sample: High-Amount Check</button>
+        <button class="btn-soft sample-btn" type="button" data-text="Undo last entry">Sample: Undo Last</button>
+      </div>
+      <div id="statusText" class="status">Ready. Uses browser speech recognition when supported, or text/sample input anytime.</div>
+      <div id="confirmArea"></div>
+      <div id="replyBox" class="reply-box">Namaste! Log daily headcount or advances, or ask for a worker's advance summary.</div>
+    </div>
+
+    <div class="card">
+      <div class="top-actions">
+        <strong>Live Summary</strong>
+        <button id="undoBtn" class="btn-soft" type="button">Undo Last Entry</button>
+      </div>
+      <div class="stats" style="margin-top: 12px;">
+        <div class="stat">
+          <div class="stat-label">Latest Headcount</div>
+          <div id="headcountVal" class="stat-val">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Total Advances</div>
+          <div id="advanceVal" class="stat-val">₹0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Logged Entries</div>
+          <div id="entriesCountVal" class="stat-val">0</div>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Site</th>
+            <th>Workers</th>
+            <th>Worker Name</th>
+            <th>Advance</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody id="ledgerBody">
+          <tr><td colspan="5" style="color:#5c6270;">No entries logged yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      entries: [],
+      pendingEntry: null
+    };
+
+    const micBtn = document.getElementById('micBtn');
+    const utteranceInput = document.getElementById('utteranceInput');
+    const processBtn = document.getElementById('processBtn');
+    const undoBtn = document.getElementById('undoBtn');
+    const statusText = document.getElementById('statusText');
+    const replyBox = document.getElementById('replyBox');
+    const confirmArea = document.getElementById('confirmArea');
+    const ledgerBody = document.getElementById('ledgerBody');
+
+    function speak(text) {
+      replyBox.textContent = text;
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const msg = new SpeechSynthesisUtterance(text);
+        msg.rate = 1.0;
+        window.speechSynthesis.speak(msg);
+      }
+    }
+
+    function parseAmount(text) {
+      const cleaned = text.replace(/,/g, '');
+      const rupeeMatch = cleaned.match(/(?:₹|rs\.?|inr|advance\s*(?:of|ka|ko)?\s*)(\d+(?:\.\d+)?)\s*(k|thousand|hazaar|lakh)?/i);
+      if (rupeeMatch) {
+        let num = parseFloat(rupeeMatch[1]);
+        const unit = (rupeeMatch[2] || '').toLowerCase();
+        if (unit === 'k' || unit === 'thousand' || unit === 'hazaar') num *= 1000;
+        if (unit === 'lakh') num *= 100000;
+        return Math.round(num);
+      }
+      return 0;
+    }
+
+    function parseWorkers(text) {
+      let total = 0;
+      const parts = [];
+      const masonMatch = text.match(/(\d+)\s*(?:mason|masons|mistri)/i);
+      const helperMatch = text.match(/(\d+)\s*(?:helper|helpers|mazdoor|labour|labor)/i);
+      if (masonMatch) {
+        const c = parseInt(masonMatch[1], 10);
+        total += c;
+        parts.push(`${c} masons`);
+      }
+      if (helperMatch) {
+        const c = parseInt(helperMatch[1], 10);
+        total += c;
+        parts.push(`${c} helpers`);
+      }
+      return { total, summary: parts.join(', ') || '-' };
+    }
+
+    function parseSite(text) {
+      const siteMatch = text.match(/\b(whitefield|indiranagar|koramangala|hebbal|yelahanka|begur|mg road)\b/i);
+      if (siteMatch) {
+        return siteMatch[1].replace(/\b\w/g, (ch) => ch.toUpperCase());
+      }
+      return 'Main Site';
+    }
+
+    function parsePerson(text) {
+      const match = text.match(/\b(ramesh|suresh|mahesh|raju|kiran|arjun|deepak)\b/i);
+      if (match) {
+        return match[1].charAt(0).toUpperCase() + match[1].slice(1).toLowerCase();
+      }
+      return '-';
+    }
+
+    function renderLedger() {
+      const latestHeadcount = state.entries.length ? state.entries[state.entries.length - 1].headcount : 0;
+      const totalAdvance = state.entries.reduce((sum, item) => sum + item.advance, 0);
+
+      document.getElementById('headcountVal').textContent = latestHeadcount;
+      document.getElementById('advanceVal').textContent = `₹${totalAdvance.toLocaleString('en-IN')}`;
+      document.getElementById('entriesCountVal').textContent = state.entries.length;
+
+      if (!state.entries.length) {
+        ledgerBody.innerHTML = '<tr><td colspan="5" style="color:#5c6270;">No entries logged yet.</td></tr>';
+        return;
+      }
+
+      ledgerBody.innerHTML = state.entries.map((item) => `
+        <tr>
+          <td>${item.site}</td>
+          <td>${item.workerSummary}</td>
+          <td>${item.person}</td>
+          <td>₹${item.advance.toLocaleString('en-IN')}</td>
+          <td>${item.raw}</td>
+        </tr>
+      `).join('');
+    }
+
+    function showConfirmation(entry) {
+      state.pendingEntry = entry;
+      confirmArea.innerHTML = `
+        <div class="confirm-box">
+          <div><strong>Confirm high advance amount:</strong> Did you mean <strong>₹${entry.advance.toLocaleString('en-IN')}</strong> for <strong>${entry.person}</strong> at <strong>${entry.site}</strong>?</div>
+          <div style="margin-top: 8px; display: flex; gap: 8px;">
+            <button id="confirmYes" class="btn-warn" type="button">Yes, Save ₹${entry.advance.toLocaleString('en-IN')}</button>
+            <button id="confirmCancel" class="btn-soft" type="button">Cancel</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('confirmYes').onclick = () => {
+        commitEntry(state.pendingEntry);
+        state.pendingEntry = null;
+        confirmArea.innerHTML = '';
+      };
+      document.getElementById('confirmCancel').onclick = () => {
+        state.pendingEntry = null;
+        confirmArea.innerHTML = '';
+        speak('Entry cancelled. Please repeat or edit the amount.');
+      };
+    }
+
+    function commitEntry(entry) {
+      state.entries.push(entry);
+      renderLedger();
+      const personTotal = state.entries
+        .filter((e) => entry.person !== '-' && e.person === entry.person)
+        .reduce((s, e) => s + e.advance, 0);
+
+      const parts = [];
+      if (entry.headcount > 0) parts.push(`${entry.workerSummary} at ${entry.site}`);
+      if (entry.advance > 0) {
+        parts.push(entry.person !== '-'
+          ? `₹${entry.advance.toLocaleString('en-IN')} advance for ${entry.person} (total advance: ₹${personTotal.toLocaleString('en-IN')})`
+          : `₹${entry.advance.toLocaleString('en-IN')} advance logged`);
+      }
+      speak(`Saved: ${parts.join(' and ') || entry.raw}.`);
+    }
+
+    function handleUtterance(rawText) {
+      const text = rawText.trim();
+      if (!text) return;
+
+      if (/undo\s*(last)?/i.test(text)) {
+        undoLast();
+        return;
+      }
+
+      if (/(balance|advance|baki|kya hai|kitna)/i.test(text) && !/(diya|aaye|log)/i.test(text)) {
+        const person = parsePerson(text);
+        if (person !== '-') {
+          const total = state.entries
+            .filter((e) => e.person === person)
+            .reduce((s, e) => s + e.advance, 0);
+          speak(`${person}'s total recorded advance is ₹${total.toLocaleString('en-IN')}.`);
+          return;
+        }
+        const totalAll = state.entries.reduce((s, e) => s + e.advance, 0);
+        speak(`Total recorded advances across entries: ₹${totalAll.toLocaleString('en-IN')}.`);
+        return;
+      }
+
+      const workers = parseWorkers(text);
+      const advance = parseAmount(text);
+      const site = parseSite(text);
+      const person = parsePerson(text);
+
+      const entry = {
+        site,
+        headcount: workers.total,
+        workerSummary: workers.summary,
+        person,
+        advance,
+        raw: text
+      };
+
+      if (advance >= 25000) {
+        showConfirmation(entry);
+        speak(`Please confirm: should I save ₹${advance.toLocaleString('en-IN')} for ${person}?`);
+      } else {
+        commitEntry(entry);
+      }
+    }
+
+    function undoLast() {
+      if (!state.entries.length) {
+        speak('Nothing to undo.');
+        return;
+      }
+      const removed = state.entries.pop();
+      renderLedger();
+      speak(`Undid last entry: "${removed.raw}".`);
+    }
+
+    processBtn.addEventListener('click', () => {
+      handleUtterance(utteranceInput.value);
+      utteranceInput.value = '';
+    });
+
+    utteranceInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        handleUtterance(utteranceInput.value);
+        utteranceInput.value = '';
+      }
+    });
+
+    undoBtn.addEventListener('click', undoLast);
+
+    document.querySelectorAll('.sample-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sample = btn.getAttribute('data-text');
+        utteranceInput.value = sample;
+        handleUtterance(sample);
+        utteranceInput.value = '';
+      });
+    });
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'en-IN';
+      recognition.interimResults = false;
+
+      micBtn.addEventListener('click', () => {
+        micBtn.classList.add('listening');
+        micBtn.textContent = 'Listening...';
+        statusText.textContent = 'Speak now...';
+        recognition.start();
+      });
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        utteranceInput.value = transcript;
+        statusText.textContent = `Heard: "${transcript}"`;
+        handleUtterance(transcript);
+      };
+
+      recognition.onerror = () => {
+        statusText.textContent = 'Mic unavailable or noisy—type or tap a sample button below.';
+      };
+
+      recognition.onend = () => {
+        micBtn.classList.remove('listening');
+        micBtn.textContent = 'Speak Update';
+      };
+    } else {
+      statusText.textContent = 'SpeechRecognition not in this browser—use text input or sample buttons.';
+    }
+  </script>
+</body>
+</html>
