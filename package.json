@@ -1,0 +1,12 @@
+{
+  "name": "awaaz-hisab",
+  "version": "1.0.0",
+  "description": "Voice-first daily work, attendance, and wage tracker prototype for Indian contractors",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
